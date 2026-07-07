@@ -1,0 +1,55 @@
+/**
+ * Google Sheets 저장 방식을 선택할 때 사용하는 Apps Script 코드
+ */
+const SHEET_NAME = 'Results';
+
+function doPost(e) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = getOrCreateSheet_(ss, SHEET_NAME);
+    ensureHeader_(sheet);
+    const data = JSON.parse(e.postData.contents || '{}');
+
+    sheet.appendRow([
+      new Date(),
+      data.type || 'result',
+      data.studentName || '',
+      data.setName || '',
+      data.score ?? '',
+      data.total ?? '',
+      data.percent ?? '',
+      data.storageMode || '',
+      data.startedAt || '',
+      data.finishedAt || '',
+      data.userAgent || ''
+    ]);
+
+    return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doGet() {
+  return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function getOrCreateSheet_(ss, name) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) sheet = ss.insertSheet(name);
+  return sheet;
+}
+
+function ensureHeader_(sheet) {
+  const first = sheet.getRange(1, 1, 1, 11).getValues()[0];
+  if (first[0] !== 'timestamp') {
+    sheet.getRange(1, 1, 1, 11).setValues([[
+      'timestamp', 'type', 'studentName', 'setName', 'score', 'total',
+      'percent', 'storageMode', 'startedAt', 'finishedAt', 'userAgent'
+    ]]);
+    sheet.setFrozenRows(1);
+  }
+}

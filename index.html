@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sentence Scramble Classroom - Flexible Storage</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root{
+      --bg:#f5f7fb; --card:#fff; --text:#172033; --muted:#6b7280; --line:#e5e7eb;
+      --primary:#2563eb; --soft:#eff6ff; --good:#16a34a; --bad:#dc2626; --warn:#f59e0b; --purple:#7c3aed;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+    header{background:linear-gradient(135deg,#1d4ed8,#38bdf8);color:white;padding:26px 16px;text-align:center}
+    header h1{margin:0 0 6px;font-size:28px}
+    header p{margin:0;opacity:.95}
+    main{max-width:1180px;margin:20px auto;padding:0 14px 48px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 8px 24px rgba(15,23,42,.06);margin-bottom:16px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    @media(max-width:860px){.grid{grid-template-columns:1fr}}
+    h2{font-size:20px;margin:0 0 12px}
+    h3{font-size:16px;margin:16px 0 8px}
+    label{display:block;font-weight:800;margin:10px 0 7px}
+    input,textarea,select{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px;font-size:15px;background:#fff}
+    textarea{min-height:130px;resize:vertical;line-height:1.5}
+    button{border:0;border-radius:12px;padding:10px 14px;font-size:15px;font-weight:800;cursor:pointer;background:var(--primary);color:white;margin:5px 5px 0 0}
+    button.secondary{background:#eef2ff;color:#1e40af}
+    button.gray{background:#f3f4f6;color:#374151}
+    button.danger{background:#fee2e2;color:#991b1b}
+    button.good{background:#dcfce7;color:#166534}
+    button.purple{background:#ede9fe;color:#5b21b6}
+    .hint{color:var(--muted);font-size:14px;line-height:1.55;margin:6px 0}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+    .tabs button{background:#e5e7eb;color:#374151}
+    .tabs button.active{background:var(--primary);color:white}
+    .hidden{display:none!important}
+    .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:10px}
+    .pill{display:inline-flex;align-items:center;gap:4px;background:#f3f4f6;border-radius:999px;padding:7px 11px;font-size:14px;font-weight:800;margin:3px}
+    .pill.blue{background:#dbeafe;color:#1e40af}
+    .pill.green{background:#dcfce7;color:#166534}
+    .pill.yellow{background:#fef3c7;color:#92400e}
+    .pill.red{background:#fee2e2;color:#991b1b}
+    .pill.purple{background:#ede9fe;color:#5b21b6}
+    .question-box{border:2px dashed #bfdbfe;background:var(--soft);border-radius:16px;padding:16px;margin-top:12px}
+    .meaning{font-size:17px;font-weight:900;color:#1e3a8a;margin:6px 0 12px}
+    .small-title{font-size:14px;color:var(--muted);font-weight:900;margin:12px 0 8px}
+    .word-area,.answer-area{min-height:58px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
+    .answer-area{background:#fafafa}
+    .word{display:inline-flex;align-items:center;justify-content:center;border:1px solid #c7d2fe;background:#eef2ff;color:#1e3a8a;border-radius:999px;padding:9px 12px;font-weight:900;cursor:pointer;user-select:none;transition:.12s}
+    .word:hover{transform:translateY(-1px)}
+    .word.used{opacity:.28;pointer-events:none}
+    .word.in-answer{background:#fff;border-color:#93c5fd}
+    .feedback{font-size:17px;font-weight:900;margin-top:12px;min-height:28px}
+    .correct{color:var(--good)} .wrong{color:var(--bad)}
+    .answer-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f9fafb;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px;white-space:pre-wrap}
+    table{width:100%;border-collapse:collapse;background:white;border-radius:12px;overflow:hidden;margin-top:10px}
+    th,td{border-bottom:1px solid var(--line);padding:9px;text-align:left;font-size:14px;vertical-align:top}
+    th{background:#f8fafc;font-weight:900}
+    .topnav{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:14px}
+    .topnav button{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35)}
+    .set-item{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px;background:#fff}
+    .notice{background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:12px}
+    .qrbox{text-align:center}
+    #qrcode{display:inline-block;background:white;padding:12px;border-radius:14px;border:1px solid var(--line)}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Sentence Scramble Classroom</h1>
+  <p>저장 방식 선택형: 기기 저장 · Google Sheets · Firebase</p>
+  <div class="topnav">
+    <button onclick="switchMode('student')">학생 화면</button>
+    <button onclick="switchMode('teacher')">교사용 관리자</button>
+  </div>
+</header>
+
+<main>
+  <section id="studentMode">
+    <section class="card">
+      <h2>학생 시작</h2>
+      <div class="grid">
+        <div>
+          <label>이름 / 학번</label>
+          <input id="studentName" placeholder="예: 1학년 3반 15번 김민지" />
+          <label>문제 세트</label>
+          <select id="studentSetSelect"></select>
+          <label>제한시간</label>
+          <select id="studentTimeSelect"></select>
+          <div class="toolbar">
+            <button onclick="startGame()">시작하기</button>
+            <button class="secondary" onclick="toggleMeaning()">한글 뜻 숨기기/보이기</button>
+          </div>
+        </div>
+        <div>
+          <span class="pill blue" id="progressPill">문제 0 / 0</span>
+          <span class="pill green" id="scorePill">점수 0</span>
+          <span class="pill yellow" id="timerPill">시간 제한 없음</span>
+          <span class="pill purple" id="meaningPill">뜻 보이기</span>
+          <span class="pill" id="storagePill">저장 방식</span>
+          <p class="hint">활동 종료 시 교사가 선택한 저장 방식으로 결과가 저장됩니다.</p>
+        </div>
+      </div>
+
+      <div id="gameArea" class="question-box hidden">
+        <div class="meaning" id="meaningBox"></div>
+        <div class="small-title">섞인 단어</div>
+        <div class="word-area" id="wordArea"></div>
+        <div class="small-title">내가 만든 문장</div>
+        <div class="answer-area" id="answerArea"></div>
+        <div class="feedback" id="feedback"></div>
+        <div id="answerText" class="answer-text hidden"></div>
+        <div class="toolbar">
+          <button onclick="checkAnswer()">정답 확인</button>
+          <button class="secondary" onclick="undoWord()">마지막 단어 취소</button>
+          <button class="gray" onclick="resetQuestion()">다시 섞기</button>
+          <button class="gray" id="showAnswerBtn" onclick="showAnswer()">정답 보기</button>
+          <button onclick="nextQuestion()">다음 문장</button>
+          <button class="danger" onclick="finishGame()">종료 및 제출</button>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section id="teacherMode" class="hidden">
+    <section class="card">
+      <h2>교사용 관리자</h2>
+      <div class="tabs">
+        <button id="tabSettings" class="active" onclick="showTeacherTab('settings')">기본 설정</button>
+        <button id="tabStorage" onclick="showTeacherTab('storage')">저장 방식</button>
+        <button id="tabSets" onclick="showTeacherTab('sets')">문제 세트</button>
+        <button id="tabResults" onclick="showTeacherTab('results')">결과·통계</button>
+        <button id="tabShare" onclick="showTeacherTab('share')">QR 배포</button>
+      </div>
+
+      <div id="settingsTab">
+        <div class="grid">
+          <div>
+            <h3>활동 기본 설정</h3>
+            <label>학생 제한시간 선택지</label>
+            <input id="timeOptions" value="0,60,180,300,600,900" />
+            <p class="hint">초 단위로 입력합니다. 예: 0,60,300,600 / 0은 제한 없음입니다.</p>
+            <label>학생에게 정답 보기 버튼 표시</label>
+            <select id="allowShowAnswer">
+              <option value="yes">표시</option>
+              <option value="no">숨김</option>
+            </select>
+            <label>기본 한글 뜻 표시</label>
+            <select id="defaultMeaning">
+              <option value="show">보이기</option>
+              <option value="hide">숨기기</option>
+            </select>
+            <div class="toolbar"><button onclick="saveActivitySettings()">설정 저장</button></div>
+          </div>
+          <div class="notice">
+            <b>추천</b><br>
+            간단히 쓰려면 Google Sheets, 실시간 접속/순위까지 확장하려면 Firebase를 선택하세요.
+            저장 방식은 언제든 바꿀 수 있습니다.
+          </div>
+        </div>
+      </div>
+
+      <div id="storageTab" class="hidden">
+        <h3>결과 저장 방식 선택</h3>
+        <label>저장 방식</label>
+        <select id="storageMode" onchange="renderStoragePanels()">
+          <option value="local">기기 저장만</option>
+          <option value="sheets">Google Sheets</option>
+          <option value="firebase">Firebase</option>
+        </select>
+        <div class="toolbar"><button onclick="saveStorageSettings()">저장 방식 저장</button></div>
+
+        <div id="localPanel" class="card" style="box-shadow:none;margin-top:14px;">
+          <h3>기기 저장만</h3>
+          <p class="hint">학생 결과가 각 기기 안에만 저장됩니다. 교사가 전체 결과를 자동으로 볼 수는 없습니다.</p>
+        </div>
+
+        <div id="sheetsPanel" class="card hidden" style="box-shadow:none;margin-top:14px;">
+          <h3>Google Sheets 설정</h3>
+          <label>Apps Script 웹앱 URL</label>
+          <input id="scriptUrl" placeholder="https://script.google.com/macros/s/....../exec" />
+          <div class="toolbar">
+            <button onclick="saveStorageSettings()">Google Sheets 설정 저장</button>
+            <button class="secondary" onclick="testSheets()">연동 테스트</button>
+          </div>
+          <p class="hint">Google Sheets 결과 자동 수합용입니다. Apps Script 코드는 ZIP 파일에 포함되어 있습니다.</p>
+        </div>
+
+        <div id="firebasePanel" class="card hidden" style="box-shadow:none;margin-top:14px;">
+          <h3>Firebase 설정</h3>
+          <p class="hint">Firebase Console에서 웹앱을 만든 뒤 아래 config 값을 붙여넣으세요. Firestore Database를 사용합니다.</p>
+          <label>Firebase config JSON</label>
+          <textarea id="firebaseConfig" placeholder='{
+  "apiKey": "...",
+  "authDomain": "...",
+  "projectId": "...",
+  "storageBucket": "...",
+  "messagingSenderId": "...",
+  "appId": "..."
+}'></textarea>
+          <label>Firestore 컬렉션 이름</label>
+          <input id="firebaseCollection" value="sentenceScrambleResults" />
+          <div class="toolbar">
+            <button onclick="saveStorageSettings()">Firebase 설정 저장</button>
+            <button class="secondary" onclick="testFirebase()">연동 테스트</button>
+          </div>
+          <p class="hint">Firebase는 실시간 대시보드 확장에 유리합니다. 이 파일은 제출 저장까지 구현되어 있습니다.</p>
+        </div>
+      </div>
+
+      <div id="setsTab" class="hidden">
+        <div class="grid">
+          <div>
+            <h3>문제 직접 입력</h3>
+            <label>문제 세트 이름</label>
+            <input id="setName" placeholder="예: 고1 6과 핵심문장" />
+            <label>문장 목록</label>
+            <textarea id="sentenceInput" placeholder="영어문장 | 한글뜻&#10;History repeats itself. | 역사는 반복된다."></textarea>
+            <div class="toolbar">
+              <button onclick="saveSetFromText()">문제 세트 저장</button>
+              <button class="secondary" onclick="loadSample()">예시 입력</button>
+              <button class="gray" onclick="clearText()">입력 지우기</button>
+            </div>
+          </div>
+          <div>
+            <h3>Excel / CSV 불러오기</h3>
+            <input type="file" id="excelFile" accept=".xlsx,.xls,.csv" />
+            <p class="hint">A열=영어문장, B열=한글뜻. 1행은 제목이어도 됩니다.</p>
+            <div class="toolbar"><button onclick="importExcel()">파일 불러와 저장</button></div>
+            <h3>저장된 문제 세트</h3>
+            <div id="setList"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="resultsTab" class="hidden">
+        <h3>이 기기에 저장된 결과</h3>
+        <div class="notice">아래 표는 현재 브라우저에 남아 있는 결과입니다. Google Sheets/Firebase 전체 결과는 각각의 관리자 화면에서 확인하세요.</div>
+        <div class="toolbar">
+          <button class="secondary" onclick="renderResults()">새로고침</button>
+          <button class="good" onclick="retryPendingResults()">미전송 결과 다시 전송</button>
+          <button class="good" onclick="exportResultsCSV()">CSV 다운로드</button>
+          <button class="danger" onclick="clearLocalResults()">기기 결과 삭제</button>
+        </div>
+        <div id="summaryBox"></div>
+        <div id="rankingTable"></div>
+      </div>
+
+      <div id="shareTab" class="hidden">
+        <div class="grid">
+          <div>
+            <h3>학생용 QR 코드</h3>
+            <label>배포 주소</label>
+            <input id="shareUrl" placeholder="GitHub Pages 주소를 붙여넣으세요." />
+            <div class="toolbar">
+              <button onclick="makeQR()">QR코드 만들기</button>
+              <button class="secondary" onclick="copyStudentUrl()">학생용 주소 복사</button>
+            </div>
+          </div>
+          <div class="qrbox"><div id="qrcode"></div></div>
+        </div>
+      </div>
+    </section>
+  </section>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-app.js";
+import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore.js";
+
+window.firebaseRuntime = { initializeApp, getFirestore, collection, addDoc, serverTimestamp };
+</script>
+
+<script>
+const STORAGE_SETS = "ssc_sets_flexible_v1";
+const STORAGE_RESULTS = "ssc_results_flexible_v1";
+const STORAGE_SETTINGS = "ssc_settings_flexible_v1";
+const STORAGE_CONFIG = "ssc_storage_config_v1";
+
+let sets = [];
+let settings = {};
+let storageConfig = {};
+let activeQuestions = [];
+let current = 0;
+let score = 0;
+let selected = [];
+let words = [];
+let answeredCorrect = new Set();
+let showMeaning = true;
+let timer = null;
+let remaining = 0;
+let gameStartedAt = null;
+let currentSetName = "";
+
+function defaultSets(){
+  return [{
+    id:"sample",
+    name:"예시 문제 세트",
+    questions:[
+      {sentence:"Scientific knowledge helps solve problems only when put into action.", meaning:"과학 지식은 실행에 옮겨질 때만 문제 해결에 도움이 된다."},
+      {sentence:"She decided to stay rather than leave.", meaning:"그녀는 떠나기보다 머물기로 결정했다."},
+      {sentence:"History repeats itself.", meaning:"역사는 반복된다."},
+      {sentence:"People should act on what they know.", meaning:"사람들은 자신이 아는 것을 행동으로 옮겨야 한다."}
+    ]
+  }];
+}
+function defaultSettings(){ return {timeOptions:"0,60,180,300,600,900", allowShowAnswer:"yes", defaultMeaning:"show"}; }
+function defaultStorage(){ return {mode:"local", scriptUrl:"", firebaseConfig:"", firebaseCollection:"sentenceScrambleResults"}; }
+
+function loadAll(){
+  sets = JSON.parse(localStorage.getItem(STORAGE_SETS) || "null") || defaultSets();
+  settings = JSON.parse(localStorage.getItem(STORAGE_SETTINGS) || "null") || defaultSettings();
+  storageConfig = JSON.parse(localStorage.getItem(STORAGE_CONFIG) || "null") || defaultStorage();
+  localStorage.setItem(STORAGE_SETS, JSON.stringify(sets));
+  localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(settings));
+  localStorage.setItem(STORAGE_CONFIG, JSON.stringify(storageConfig));
+
+  document.getElementById("timeOptions").value = settings.timeOptions;
+  document.getElementById("allowShowAnswer").value = settings.allowShowAnswer;
+  document.getElementById("defaultMeaning").value = settings.defaultMeaning;
+  document.getElementById("storageMode").value = storageConfig.mode;
+  document.getElementById("scriptUrl").value = storageConfig.scriptUrl || "";
+  document.getElementById("firebaseConfig").value = storageConfig.firebaseConfig || "";
+  document.getElementById("firebaseCollection").value = storageConfig.firebaseCollection || "sentenceScrambleResults";
+
+  showMeaning = settings.defaultMeaning === "show";
+  renderStoragePanels();
+  renderSetSelects();
+  renderSetList();
+  renderResults();
+  applySettingsToStudent();
+  updateStoragePill();
+  if(location.hash === "#teacher") switchMode("teacher"); else switchMode("student");
+}
+
+function switchMode(mode){
+  document.getElementById("studentMode").classList.toggle("hidden", mode!=="student");
+  document.getElementById("teacherMode").classList.toggle("hidden", mode!=="teacher");
+  location.hash = mode === "teacher" ? "teacher" : "student";
+}
+function showTeacherTab(tab){
+  ["settings","storage","sets","results","share"].forEach(t=>{
+    document.getElementById(t+"Tab").classList.toggle("hidden", t!==tab);
+    document.getElementById("tab"+t.charAt(0).toUpperCase()+t.slice(1)).classList.toggle("active", t===tab);
+  });
+  if(tab==="results") renderResults();
+}
+function saveActivitySettings(){
+  settings = {
+    timeOptions: document.getElementById("timeOptions").value.trim() || "0,60,180,300,600",
+    allowShowAnswer: document.getElementById("allowShowAnswer").value,
+    defaultMeaning: document.getElementById("defaultMeaning").value
+  };
+  localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(settings));
+  showMeaning = settings.defaultMeaning === "show";
+  applySettingsToStudent();
+  alert("활동 설정을 저장했습니다.");
+}
+function applySettingsToStudent(){
+  const timeSel = document.getElementById("studentTimeSelect");
+  const opts = settings.timeOptions.split(",").map(x=>Number(x.trim())).filter(x=>!Number.isNaN(x));
+  timeSel.innerHTML = "";
+  opts.forEach(sec=>{
+    const opt = document.createElement("option");
+    opt.value = sec;
+    opt.textContent = sec===0 ? "제한 없음" : sec<60 ? `${sec}초` : `${Math.floor(sec/60)}분`;
+    timeSel.appendChild(opt);
+  });
+  document.getElementById("showAnswerBtn").classList.toggle("hidden", settings.allowShowAnswer !== "yes");
+  updateMeaningPill();
+}
+function renderStoragePanels(){
+  const mode = document.getElementById("storageMode").value;
+  document.getElementById("localPanel").classList.toggle("hidden", mode !== "local");
+  document.getElementById("sheetsPanel").classList.toggle("hidden", mode !== "sheets");
+  document.getElementById("firebasePanel").classList.toggle("hidden", mode !== "firebase");
+}
+function saveStorageSettings(){
+  storageConfig = {
+    mode: document.getElementById("storageMode").value,
+    scriptUrl: document.getElementById("scriptUrl").value.trim(),
+    firebaseConfig: document.getElementById("firebaseConfig").value.trim(),
+    firebaseCollection: document.getElementById("firebaseCollection").value.trim() || "sentenceScrambleResults"
+  };
+  localStorage.setItem(STORAGE_CONFIG, JSON.stringify(storageConfig));
+  updateStoragePill();
+  alert("저장 방식을 저장했습니다.");
+}
+function updateStoragePill(){
+  const pill = document.getElementById("storagePill");
+  const names = {local:"기기 저장", sheets:"Google Sheets", firebase:"Firebase"};
+  pill.textContent = names[storageConfig.mode] || "기기 저장";
+  pill.className = storageConfig.mode==="local" ? "pill" : storageConfig.mode==="sheets" ? "pill green" : "pill purple";
+}
+async function testSheets(){
+  saveStorageSettings();
+  const oldMode = storageConfig.mode;
+  storageConfig.mode = "sheets";
+  const ok = await saveResultRemote({type:"test", studentName:"연동 테스트", setName:"테스트", score:0, total:0, percent:0, startedAt:new Date().toLocaleString(), finishedAt:new Date().toLocaleString(), userAgent:navigator.userAgent});
+  storageConfig.mode = oldMode;
+  alert(ok ? "전송 요청 완료. Google Sheets에 테스트 행이 생겼는지 확인해 주세요." : "전송 실패. URL과 배포 권한을 확인해 주세요.");
+}
+async function testFirebase(){
+  saveStorageSettings();
+  const oldMode = storageConfig.mode;
+  storageConfig.mode = "firebase";
+  const ok = await saveResultRemote({type:"test", studentName:"Firebase 테스트", setName:"테스트", score:0, total:0, percent:0, startedAt:new Date().toLocaleString(), finishedAt:new Date().toLocaleString(), userAgent:navigator.userAgent});
+  storageConfig.mode = oldMode;
+  alert(ok ? "Firebase 전송 성공. Firestore 컬렉션을 확인해 주세요." : "Firebase 전송 실패. config와 Firestore 규칙을 확인해 주세요.");
+}
+
+async function saveResultRemote(payload){
+  if(storageConfig.mode === "local") return true;
+  if(storageConfig.mode === "sheets") return await sendToSheets(payload);
+  if(storageConfig.mode === "firebase") return await sendToFirebase(payload);
+  return false;
+}
+async function sendToSheets(payload){
+  if(!storageConfig.scriptUrl) return false;
+  try{
+    await fetch(storageConfig.scriptUrl, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(payload)});
+    return true;
+  }catch(e){ console.error(e); return false; }
+}
+async function sendToFirebase(payload){
+  try{
+    if(!window.firebaseRuntime) return false;
+    const cfg = JSON.parse(storageConfig.firebaseConfig || "{}");
+    if(!cfg.projectId) return false;
+    const app = window.firebaseRuntime.initializeApp(cfg, "ssc_" + Date.now());
+    const db = window.firebaseRuntime.getFirestore(app);
+    await window.firebaseRuntime.addDoc(
+      window.firebaseRuntime.collection(db, storageConfig.firebaseCollection || "sentenceScrambleResults"),
+      {...payload, createdAt: window.firebaseRuntime.serverTimestamp()}
+    );
+    return true;
+  }catch(e){ console.error(e); return false; }
+}
+
+function renderSetSelects(){
+  const sel = document.getElementById("studentSetSelect");
+  sel.innerHTML = "";
+  sets.forEach(s=>{
+    const opt = document.createElement("option");
+    opt.value = s.id;
+    opt.textContent = `${s.name} (${s.questions.length}문항)`;
+    sel.appendChild(opt);
+  });
+}
+function renderSetList(){
+  const box = document.getElementById("setList");
+  if(!sets.length){ box.innerHTML = "<p class='hint'>저장된 세트가 없습니다.</p>"; return; }
+  box.innerHTML = sets.map(s=>`
+    <div class="set-item">
+      <b>${escapeHTML(s.name)}</b><br>
+      <span class="hint">${s.questions.length}문항</span><br>
+      <button class="gray" onclick="previewSet('${s.id}')">미리보기</button>
+      <button class="secondary" onclick="exportSet('${s.id}')">JSON 내보내기</button>
+      <button class="danger" onclick="deleteSet('${s.id}')">삭제</button>
+    </div>
+  `).join("");
+}
+function previewSet(id){
+  const s = sets.find(x=>x.id===id);
+  if(!s) return;
+  alert(s.questions.slice(0,15).map((q,i)=>`${i+1}. ${q.sentence}\n   ${q.meaning||""}`).join("\n\n"));
+}
+function exportSet(id){
+  const s = sets.find(x=>x.id===id);
+  const blob = new Blob([JSON.stringify(s,null,2)],{type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${s.name}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function deleteSet(id){
+  if(sets.length<=1){ alert("최소 1개 세트는 남겨야 합니다."); return; }
+  if(!confirm("이 문제 세트를 삭제할까요?")) return;
+  sets = sets.filter(s=>s.id!==id);
+  localStorage.setItem(STORAGE_SETS, JSON.stringify(sets));
+  renderSetSelects(); renderSetList();
+}
+function parseText(text){
+  return text.split("\n").map(x=>x.trim()).filter(Boolean).map(line=>{
+    const parts = line.split("|").map(x=>x.trim());
+    return {sentence:parts[0], meaning:parts[1] || ""};
+  }).filter(q=>q.sentence);
+}
+function saveSetFromText(){
+  const name = document.getElementById("setName").value.trim() || "새 문제 세트";
+  const questions = parseText(document.getElementById("sentenceInput").value);
+  if(!questions.length){ alert("문장을 입력해 주세요."); return; }
+  sets.push({id:"set_"+Date.now(), name, questions});
+  localStorage.setItem(STORAGE_SETS, JSON.stringify(sets));
+  renderSetSelects(); renderSetList();
+  alert("문제 세트를 저장했습니다.");
+}
+function loadSample(){
+  document.getElementById("setName").value = "수업 예시 문장";
+  document.getElementById("sentenceInput").value =
+`Scientific knowledge helps solve problems only when put into action. | 과학 지식은 실행에 옮겨질 때만 문제 해결에 도움이 된다.
+People should act on what they know. | 사람들은 자신이 아는 것을 행동으로 옮겨야 한다.
+She decided to stay rather than leave. | 그녀는 떠나기보다 머물기로 결정했다.
+History repeats itself. | 역사는 반복된다.`;
+}
+function clearText(){ document.getElementById("sentenceInput").value = ""; }
+function importExcel(){
+  const file = document.getElementById("excelFile").files[0];
+  const name = document.getElementById("setName").value.trim() || (file ? file.name.replace(/\.(xlsx|xls|csv)$/i,"") : "Excel 문제 세트");
+  if(!file){ alert("파일을 선택해 주세요."); return; }
+  if(typeof XLSX === "undefined"){ alert("Excel 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요."); return; }
+  const reader = new FileReader();
+  reader.onload = e=>{
+    const data = new Uint8Array(e.target.result);
+    const workbook = XLSX.read(data,{type:"array"});
+    const ws = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws,{header:1});
+    const questions = [];
+    rows.forEach((row,idx)=>{
+      const first = String(row[0] || "").trim();
+      const lower = first.toLowerCase();
+      if(idx===0 && (lower.includes("sentence") || lower.includes("영어"))) return;
+      const sentence = first;
+      const meaning = String(row[1] || "").trim();
+      if(sentence) questions.push({sentence, meaning});
+    });
+    if(!questions.length){ alert("A열에 영어 문장이 있는지 확인해 주세요."); return; }
+    sets.push({id:"set_"+Date.now(), name, questions});
+    localStorage.setItem(STORAGE_SETS, JSON.stringify(sets));
+    renderSetSelects(); renderSetList();
+    alert(`${questions.length}문항을 불러와 저장했습니다.`);
+  };
+  reader.readAsArrayBuffer(file);
+}
+function tokenize(sentence){ return sentence.trim().split(/\s+/).filter(Boolean); }
+function shuffle(arr){
+  const a=[...arr];
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+function normalize(text){
+  return text.toLowerCase().replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/[.,!?;:]/g,'').replace(/\s+/g,' ').trim();
+}
+function startGame(){
+  const set = sets.find(s=>s.id===document.getElementById("studentSetSelect").value);
+  if(!set){ alert("문제 세트를 선택해 주세요."); return; }
+  activeQuestions = shuffle(set.questions).map(q=>({...q}));
+  current=0; score=0; answeredCorrect=new Set();
+  gameStartedAt = new Date();
+  currentSetName = set.name;
+  document.getElementById("gameArea").classList.remove("hidden");
+  clearInterval(timer);
+  remaining = Number(document.getElementById("studentTimeSelect").value);
+  if(remaining>0){
+    timer = setInterval(()=>{
+      remaining--;
+      updatePills();
+      if(remaining<=0){
+        clearInterval(timer);
+        alert("시간이 종료되었습니다. 결과를 제출합니다.");
+        finishGame();
+      }
+    },1000);
+  }
+  renderQuestion();
+}
+function renderQuestion(){
+  selected=[];
+  const q=activeQuestions[current];
+  words = shuffle(tokenize(q.sentence).map((text,index)=>({text,index,used:false})));
+  document.getElementById("meaningBox").textContent = showMeaning && q.meaning ? `뜻: ${q.meaning}` : "한글 뜻 숨김";
+  document.getElementById("feedback").textContent="";
+  document.getElementById("feedback").className="feedback";
+  document.getElementById("answerText").classList.add("hidden");
+  updatePills(); renderWords(); renderAnswer();
+}
+function renderWords(){
+  const area=document.getElementById("wordArea"); area.innerHTML="";
+  words.forEach((w,i)=>{
+    const span=document.createElement("span");
+    span.className="word"+(w.used?" used":"");
+    span.textContent=w.text;
+    span.onclick=()=>selectWord(i);
+    area.appendChild(span);
+  });
+}
+function renderAnswer(){
+  const area=document.getElementById("answerArea"); area.innerHTML="";
+  selected.forEach((w,i)=>{
+    const span=document.createElement("span");
+    span.className="word in-answer";
+    span.textContent=w.text;
+    span.onclick=()=>removeSelected(i);
+    area.appendChild(span);
+  });
+}
+function selectWord(i){
+  if(words[i].used) return;
+  words[i].used=true; selected.push(words[i]);
+  renderWords(); renderAnswer(); clearFeedback();
+}
+function removeSelected(i){
+  const item=selected.splice(i,1)[0];
+  const match=words.find(w=>w.index===item.index && w.text===item.text && w.used);
+  if(match) match.used=false;
+  renderWords(); renderAnswer(); clearFeedback();
+}
+function undoWord(){ if(selected.length) removeSelected(selected.length-1); }
+function clearFeedback(){ document.getElementById("feedback").textContent=""; document.getElementById("feedback").className="feedback"; }
+function checkAnswer(){
+  const q=activeQuestions[current];
+  const user=selected.map(w=>w.text).join(" ");
+  const fb=document.getElementById("feedback");
+  if(normalize(user)===normalize(q.sentence)){
+    fb.textContent="정답입니다!";
+    fb.className="feedback correct";
+    if(!answeredCorrect.has(current)){ score++; answeredCorrect.add(current); }
+  }else{
+    fb.textContent="아직 달라요. 단어 순서를 다시 확인해 보세요.";
+    fb.className="feedback wrong";
+  }
+  updatePills();
+}
+function resetQuestion(){ renderQuestion(); }
+function showAnswer(){
+  const box=document.getElementById("answerText");
+  box.classList.remove("hidden");
+  box.textContent="정답: "+activeQuestions[current].sentence;
+}
+function nextQuestion(){
+  if(!activeQuestions.length) return;
+  current = current < activeQuestions.length-1 ? current+1 : 0;
+  renderQuestion();
+}
+function toggleMeaning(){
+  showMeaning = !showMeaning;
+  updateMeaningPill();
+  if(activeQuestions.length) renderQuestion();
+}
+function updateMeaningPill(){ document.getElementById("meaningPill").textContent = showMeaning ? "뜻 보이기" : "뜻 숨김"; }
+function updatePills(){
+  document.getElementById("progressPill").textContent = activeQuestions.length ? `문제 ${current+1} / ${activeQuestions.length}` : "문제 0 / 0";
+  document.getElementById("scorePill").textContent = `점수 ${score}`;
+  if(remaining>0){
+    const m=Math.floor(remaining/60), s=remaining%60;
+    document.getElementById("timerPill").textContent = `남은 시간 ${m}:${String(s).padStart(2,"0")}`;
+  }else{
+    document.getElementById("timerPill").textContent = Number(document.getElementById("studentTimeSelect").value)>0 ? "시간 종료" : "시간 제한 없음";
+  }
+}
+async function finishGame(){
+  if(!activeQuestions.length){ alert("진행 중인 활동이 없습니다."); return; }
+  clearInterval(timer);
+  const name = document.getElementById("studentName").value.trim() || "이름 없음";
+  const total = activeQuestions.length;
+  const percent = Math.round((score/total)*100);
+  const result = {
+    id:"result_"+Date.now(),
+    type:"result",
+    studentName:name,
+    setName:currentSetName,
+    score,total,percent,
+    storageMode: storageConfig.mode,
+    startedAt:gameStartedAt ? gameStartedAt.toLocaleString() : "",
+    finishedAt:new Date().toLocaleString(),
+    userAgent:navigator.userAgent,
+    pending:true
+  };
+  const sent = await saveResultRemote(result);
+  result.pending = !sent || storageConfig.mode === "local" ? false : !sent;
+  const results = getResults();
+  results.push(result);
+  localStorage.setItem(STORAGE_RESULTS, JSON.stringify(results));
+  alert(storageConfig.mode === "local" ? `제출 완료: ${score}/${total}점 (${percent}%)\n이 기기에 저장되었습니다.` :
+        sent ? `제출 완료: ${score}/${total}점 (${percent}%)\n${storageConfig.mode === "sheets" ? "Google Sheets" : "Firebase"}로 전송되었습니다.` :
+        `결과는 기기에 저장되었지만 외부 전송은 실패했습니다. 선생님께 알려주세요.`);
+  activeQuestions=[]; current=0; score=0; answeredCorrect=new Set();
+  document.getElementById("gameArea").classList.add("hidden");
+  updatePills(); renderResults();
+}
+function getResults(){ return JSON.parse(localStorage.getItem(STORAGE_RESULTS) || "[]"); }
+function renderResults(){
+  const results = getResults().sort((a,b)=>b.percent-a.percent || b.score-a.score);
+  const table = document.getElementById("rankingTable");
+  const summary = document.getElementById("summaryBox");
+  if(!results.length){ table.innerHTML = "<p class='hint'>저장된 결과가 없습니다.</p>"; summary.innerHTML = ""; return; }
+  const avg = Math.round(results.reduce((sum,r)=>sum+r.percent,0)/results.length);
+  const pending = results.filter(r=>r.pending).length;
+  summary.innerHTML = `<span class="pill blue">기록 ${results.length}개</span><span class="pill green">평균 ${avg}%</span><span class="pill yellow">미전송 ${pending}개</span>`;
+  table.innerHTML = `<table><thead><tr><th>순위</th><th>이름</th><th>세트</th><th>점수</th><th>정답률</th><th>저장 방식</th><th>전송</th><th>완료</th></tr></thead><tbody>`+
+    results.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHTML(r.studentName)}</td><td>${escapeHTML(r.setName)}</td><td>${r.score}/${r.total}</td><td>${r.percent}%</td><td>${escapeHTML(r.storageMode||"")}</td><td>${r.pending?"미전송":"완료"}</td><td>${escapeHTML(r.finishedAt)}</td></tr>`).join("")+
+    `</tbody></table>`;
+}
+async function retryPendingResults(){
+  const results = getResults();
+  let count = 0;
+  for(const r of results){
+    if(r.pending){
+      const ok = await saveResultRemote(r);
+      if(ok){ r.pending=false; count++; }
+    }
+  }
+  localStorage.setItem(STORAGE_RESULTS, JSON.stringify(results));
+  renderResults();
+  alert(`${count}개 결과를 다시 전송했습니다.`);
+}
+function exportResultsCSV(){
+  const results = getResults();
+  if(!results.length){ alert("내보낼 결과가 없습니다."); return; }
+  const header = ["studentName","setName","score","total","percent","storageMode","startedAt","finishedAt","pending"];
+  const csv = [header.join(",")].concat(results.map(r=>header.map(h=>`"${String(r[h] ?? "").replace(/"/g,'""')}"`).join(","))).join("\n");
+  const blob = new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "sentence_scramble_results.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function clearLocalResults(){
+  if(confirm("이 기기에 저장된 결과를 삭제할까요?")){
+    localStorage.removeItem(STORAGE_RESULTS);
+    renderResults();
+  }
+}
+function makeQR(){
+  const url = getStudentUrl();
+  document.getElementById("shareUrl").value = url;
+  const box = document.getElementById("qrcode");
+  box.innerHTML = "";
+  const img = document.createElement("img");
+  img.alt = "QR code";
+  img.width = 220;
+  img.height = 220;
+  img.src = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=" + encodeURIComponent(url);
+  box.appendChild(img);
+}
+function getStudentUrl(){
+  const raw = document.getElementById("shareUrl").value.trim() || location.href.split("#")[0];
+  return raw.split("#")[0] + "#student";
+}
+async function copyStudentUrl(){
+  const url = getStudentUrl();
+  document.getElementById("shareUrl").value = url;
+  try{ await navigator.clipboard.writeText(url); alert("학생용 주소를 복사했습니다."); }
+  catch(e){ alert("복사가 안 되면 주소창의 내용을 직접 복사해 주세요."); }
+}
+function escapeHTML(str){
+  return String(str ?? "").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m]));
+}
+
+loadAll();
+</script>
+</body>
+</html>
